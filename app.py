@@ -151,18 +151,19 @@ else:
     maks1 = len(st.session_state.df1) * 25
     m2_all = [x for v in st.session_state.m2.values() for x in v]
     lf = sum(1 for x in m2_all if x in ("L", "F"))
+    persen2 = (lf / len(m2_all) * 100) if m2_all else 0.0
     rata3 = st.session_state.df3["skor"].mean()
 
     k1, k2, k3 = st.columns(3)
     k1.metric("Menu 1", f"{tot1/maks1*100:.2f}%", f"{tot1}/{maks1}")
-    k2.metric("Menu 2 (L+F)", f"{lf/len(m2_all)*100:.2f}%", f"{lf}/{len(m2_all)}")
+    k2.metric("Menu 2 (L+F)", f"{persen2:.2f}%", f"{lf}/{len(m2_all)}")
     k3.metric("Menu 3 (APO & BAI)", f"{rata3:.2f} / 5.00")
 
     txt = io.StringIO()
     txt.write(
         f"Laporan Gabungan ({date.today()})\n"
         f"Menu 1: {tot1}/{maks1} ({tot1/maks1*100:.2f}%)\n"
-        f"Menu 2 L+F: {lf}/{len(m2_all)} ({lf/len(m2_all)*100:.2f}%)\n"
+        f"Menu 2 L+F: {lf}/{len(m2_all)} ({persen2:.2f}%)\n"
         f"Menu 3 (APO & BAI) Rata-rata: {rata3:.2f} / 5.00\n"
     )
     st.download_button("Unduh Laporan (.txt)", txt.getvalue().encode("utf-8"), "Laporan_Hasil.txt")
