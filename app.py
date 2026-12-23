@@ -151,7 +151,7 @@ if "df4" not in st.session_state:
     st.session_state.df4 = pd.DataFrame(DSS02_DEFAULT)
 
 st.title("Gabungan Tugas 2 COBIT 5")
-menus = ["Menu 1", "Menu 2", "Menu 3", "Menu 4 (DSS02)", "Laporan Hasil"]
+menus = ["Menu 1", "Menu 2", "Menu 3", "Menu 4", "Laporan Hasil"]
 cols = st.columns(len(menus))
 for col, nama in zip(cols, menus):
     if col.button(nama, use_container_width=True, type="primary" if st.session_state.menu == nama else "secondary"):
@@ -201,10 +201,10 @@ elif st.session_state.menu == "Menu 3":
     catatan = st.text_input("Catatan Auditor", str(row["catatan"]), key=f"catatan_{kode}")
     if st.button("Simpan & Lanjut Menu 4", type="primary"):
         st.session_state.df3.loc[idx, ["skor", "bukti_aktual", "catatan"]] = [skor, bukti, catatan]
-        st.session_state.menu = "Menu 4 (DSS02)"
+        st.session_state.menu = "Menu 4"
         st.rerun()
 
-elif st.session_state.menu == "Menu 4 (DSS02)":
+elif st.session_state.menu == "Menu 4":
     st.subheader("Menu 4 — Simulasi Audit COBIT 5: Peminjaman Gedung Auditorium (DSS02)")
     st.caption("Skala PAM: N = 0–15%, P = >15–50%, L = >50–85%, F = >85–100%.")
 
@@ -276,7 +276,7 @@ else:
     k1.metric("Menu 1", f"{tot1/maks1*100:.2f}%", f"{tot1}/{maks1}")
     k2.metric("Menu 2 (N/P/L/F)", f"{persen2:.2f}%", f"Skor {skor2}/{maks2} (N:{jml_n} P:{jml_p} L:{jml_l} F:{jml_f})")
     k3.metric("Menu 3 (APO & BAI)", f"{rata3:.2f} / 5.00")
-    k4.metric("Menu 4 (DSS02)", f"Level {level4}", f"Rata-rata {rata4:.2f}%")
+    k4.metric("Menu 4", f"Level {level4}", f"Rata-rata {rata4:.2f}%")
 
     txt = io.StringIO()
     txt.write(
