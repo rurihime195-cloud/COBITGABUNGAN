@@ -64,6 +64,7 @@ EDM03 = {
 }
 
 NPLF = {"N": "Not Achieved", "P": "Partially Achieved", "L": "Largely Achieved", "F": "Fully Achieved"}
+BOBOT_NPLF = {"N": 0, "P": 1, "L": 2, "F": 3}
 
 MEDIKA = [
     ("APO", "APO-01", "Rencana pengembangan & pengelolaan SI logistik kesehatan", "Rencana kerja TI"),
@@ -149,21 +150,28 @@ else:
     st.subheader("Laporan Hasil")
     tot1 = st.session_state.df1["skor"].sum()
     maks1 = len(st.session_state.df1) * 25
+
     m2_all = [x for v in st.session_state.m2.values() for x in v]
-    lf = sum(1 for x in m2_all if x in ("L", "F"))
-    persen2 = (lf / len(m2_all) * 100) if m2_all else 0.0
+    jml_n = sum(1 for x in m2_all if x == "N")
+    jml_p = sum(1 for x in m2_all if x == "P")
+    jml_l = sum(1 for x in m2_all if x == "L")
+    jml_f = sum(1 for x in m2_all if x == "F")
+    skor2 = sum(BOBOT_NPLF.get(x, 0) for x in m2_all)
+    maks2 = len(m2_all) * max(BOBOT_NPLF.values())
+    persen2 = (skor2 / maks2 * 100) if maks2 else 0.0
+
     rata3 = st.session_state.df3["skor"].mean()
 
     k1, k2, k3 = st.columns(3)
     k1.metric("Menu 1", f"{tot1/maks1*100:.2f}%", f"{tot1}/{maks1}")
-    k2.metric("Menu 2 (L+F)", f"{persen2:.2f}%", f"{lf}/{len(m2_all)}")
+    k2.metric("Menu 2 (N/P/L/F)", f"{persen2:.2f}%", f"Skor {skor2}/{maks2} (N:{jml_n} P:{jml_p} L:{jml_l} F:{jml_f})")
     k3.metric("Menu 3 (APO & BAI)", f"{rata3:.2f} / 5.00")
 
     txt = io.StringIO()
     txt.write(
         f"Laporan Gabungan ({date.today()})\n"
         f"Menu 1: {tot1}/{maks1} ({tot1/maks1*100:.2f}%)\n"
-        f"Menu 2 L+F: {lf}/{len(m2_all)} ({persen2:.2f}%)\n"
+        f"Menu 2 (N/P/L/F): {skor2}/{maks2} ({persen2:.2f}%) | N:{jml_n}, P:{jml_p}, L:{jml_l}, F:{jml_f}\n"
         f"Menu 3 (APO & BAI) Rata-rata: {rata3:.2f} / 5.00\n"
     )
     st.download_button("Unduh Laporan (.txt)", txt.getvalue().encode("utf-8"), "Laporan_Hasil.txt")
