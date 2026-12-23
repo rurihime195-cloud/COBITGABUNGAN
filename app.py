@@ -5,6 +5,8 @@ import streamlit as st
 
 st.set_page_config(page_title="Tugas 2 COBIT 5", layout="wide")
 
+DOMAIN_FOKUS_M3 = ["APO", "BAI"]
+
 PROSES_TERATE = [
     ("EDM01", "Ensure Governance Framework Setting and Maintenance", "EDM"),
     ("EDM02", "Ensure Benefits Delivery", "EDM"),
@@ -134,7 +136,15 @@ elif st.session_state.menu == "Menu 2":
         st.write(f"**{proses}**")
         vals = []
         for i, q in enumerate(items):
-            vals.append(st.selectbox(f"{i+1}. {q}", ["N", "P", "L", "F"], index=["N", "P", "L", "F"].index(st.session_state.m2[proses][i]), format_func=lambda x: f"{x} - {NPLF[x]}", key=f"{proses}_{i}"))
+            vals.append(
+                st.selectbox(
+                    f"{i+1}. {q}",
+                    ["N", "P", "L", "F"],
+                    index=["N", "P", "L", "F"].index(st.session_state.m2[proses][i]),
+                    format_func=lambda x: f"{x} - {NPLF[x]}",
+                    key=f"{proses}_{i}"
+                )
+            )
         baru[proses] = vals
     if st.button("Simpan & Lanjut Menu 3", type="primary"):
         st.session_state.m2 = baru
@@ -142,16 +152,32 @@ elif st.session_state.menu == "Menu 2":
         st.rerun()
 
 elif st.session_state.menu == "Menu 3":
-    st.subheader("Menu 3 — PT MedikaLogistik Nusantara (30 Item)")
-    kode = st.selectbox("Kode", st.session_state.df3["kode"].tolist())
-    idx = st.session_state.df3.index[st.session_state.df3["kode"] == kode][0]
-    row = st.session_state.df3.loc[idx]
-    st.info(f"{row['pertanyaan']} — Bukti: {row['bukti_diharapkan']}")
-    skor = st.slider("Skor", 1, 5, int(row["skor"]))
-    bukti = st.text_input("Bukti Aktual", str(row["bukti_aktual"]))
-    catatan = st.text_input("Catatan Auditor", str(row["catatan"]))
+    st.subheader("Menu 3 — PT MedikaLogistik Nusantara (Fokus APO & BAI)")
+    filter_domain = st.radio("Filter Domain:", ["APO & BAI"] + DOMAIN_FOKUS_M3, horizontal=True)
+
+    df3_fokus = st.session_state.df3[st.session_state.df3["domain"].isin(DOMAIN_FOKUS_M3)].copy()
+    if filter_domain != "APO & BAI":
+        df3_tampil = df3_fokus[df3_fokus["domain"] == filter_domain].copy()
+    else:
+        df3_tampil = df3_fokus.copy()
+
+    edited_m3 = st.data_editor(
+        df3_tampil[["domain", "kode", "pertanyaan", "bukti_diharapkan", "skor", "bukti_aktual", "catatan"]],
+        use_container_width=True,
+        hide_index=True,
+        disabled=["domain", "kode", "pertanyaan", "bukti_diharapkan"],
+        column_config={
+            "skor": st.column_config.NumberColumn("skor", min_value=1, max_value=5, step=1),
+        },
+        key=f"editor_m3_{filter_domain}"
+    )
+
     if st.button("Simpan & Buka Laporan Hasil", type="primary"):
-        st.session_state.df3.loc[idx, ["skor", "bukti_aktual", "catatan"]] = [skor, bukti, catatan]
+        for _, r in edited_m3.iterrows():
+            mask = st.session_state.df3["kode"] == r["kode"]
+            st.session_state.df3.loc[mask, ["skor", "bukti_aktual", "catatan"]] = [
+                r["skor"], r["bukti_aktual"], r["catatan"]
+            ]
         st.session_state.menu = "Laporan Hasil"
         st.rerun()
 
@@ -161,13 +187,25 @@ else:
     maks1 = len(st.session_state.df1) * 25
     m2_all = [x for v in st.session_state.m2.values() for x in v]
     lf = sum(1 for x in m2_all if x in ("L", "F"))
-    rata3 = st.session_state.df3["skor"].mean()
+
+    df3_apo_bai = st.session_state.df3[st.session_state.df3["domain"].isin(DOMAIN_FOKUS_M3)]
+    rata3 = df3_apo_bai["skor"].mean()
 
     k1, k2, k3 = st.columns(3)
     k1.metric("Menu 1", f"{tot1/maks1*100:.2f}%", f"{tot1}/{maks1}")
     k2.metric("Menu 2 (L+F)", f"{lf/len(m2_all)*100:.2f}%", f"{lf}/{len(m2_all)}")
-    k3.metric("Menu 3", f"{rata3:.2f} / 5.00")
+    k3.metric("Menu 3 (APO & BAI)", f"{rata3:.2f} / 5.00")
+
+    st.caption("Ringkasan per domain Menu 3 (APO & BAI):")
+    rekap_m3 = df3_apo_bai.groupby("domain", as_index=False)["skor"].agg(jumlah_item="count", rata_rata="mean")
+    rekap_m3["rata_rata"] = rekap_m3["rata_rata"].round(2)
+    st.dataframe(rekap_m3, use_container_width=True, hide_index=True)
 
     txt = io.StringIO()
-    txt.write(f"Laporan Gabungan ({date.today()})\nMenu 1: {tot1}/{maks1}\nMenu 2 L+F: {lf}/{len(m2_all)}\nMenu 3 Rata-rata: {rata3:.2f}\n")
+    txt.write(
+        f"Laporan Gabungan ({date.today()})\n"
+        f"Menu 1: {tot1}/{maks1} ({tot1/maks1*100:.2f}%)\n"
+        f"Menu 2 L+F: {lf}/{len(m2_all)} ({lf/len(m2_all)*100:.2f}%)\n"
+        f"Menu 3 (APO & BAI) Rata-rata: {rata3:.2f} / 5.00\n"
+    )
     st.download_button("Unduh Laporan (.txt)", txt.getvalue().encode("utf-8"), "Laporan_Hasil.txt")
