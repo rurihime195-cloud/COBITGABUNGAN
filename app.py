@@ -1,5 +1,6 @@
 import io
 from datetime import date
+import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
 
@@ -81,6 +82,60 @@ MEDIKA = [
     ("BAI", "BAI-06", "Prosedur rollback jika gagal deploy", "Prosedur pemulihan"),
 ]
 
+DSS02_DEFAULT = [
+    {"process": "DSS02", "attribute": "PA1.1", "name": "Process Performance", "percentage": 72, "evidence": "SIMULASI: contoh penilaian proses penanganan permintaan"},
+    {"process": "DSS02", "attribute": "PA2.1", "name": "Performance Management", "percentage": 58, "evidence": "SIMULASI: contoh pengelolaan kinerja proses"},
+    {"process": "DSS02", "attribute": "PA2.2", "name": "Work Product Management", "percentage": 55, "evidence": "SIMULASI: contoh pengelolaan catatan/dokumen proses"},
+    {"process": "DSS02", "attribute": "PA3.1", "name": "Process Definition", "percentage": 30, "evidence": "SIMULASI: contoh definisi proses"},
+    {"process": "DSS02", "attribute": "PA3.2", "name": "Process Deployment", "percentage": 25, "evidence": "SIMULASI: contoh penerapan proses"},
+    {"process": "DSS02", "attribute": "PA4.1", "name": "Process Measurement", "percentage": 0, "evidence": "SIMULASI: belum ada bukti pengukuran"},
+    {"process": "DSS02", "attribute": "PA4.2", "name": "Process Control", "percentage": 0, "evidence": "SIMULASI: belum ada bukti pengendalian kuantitatif"},
+    {"process": "DSS02", "attribute": "PA5.1", "name": "Process Innovation", "percentage": 0, "evidence": "SIMULASI: belum ada bukti inovasi proses"},
+    {"process": "DSS02", "attribute": "PA5.2", "name": "Process Optimization", "percentage": 0, "evidence": "SIMULASI: belum ada bukti optimasi proses"},
+]
+
+
+def rating_pam(persen):
+    if persen <= 15:
+        return "N", "Not Achieved"
+    if persen <= 50:
+        return "P", "Partially Achieved"
+    if persen <= 85:
+        return "L", "Largely Achieved"
+    return "F", "Fully Achieved"
+
+
+def hitung_capability_level(frame):
+    rating = dict(zip(frame["attribute"], frame["rating"]))
+    if rating.get("PA1.1") not in ("L", "F"):
+        return 0
+    level = 1
+    syarat = {
+        2: (["PA1.1"], ["PA2.1", "PA2.2"]),
+        3: (["PA1.1", "PA2.1", "PA2.2"], ["PA3.1", "PA3.2"]),
+        4: (["PA1.1", "PA2.1", "PA2.2", "PA3.1", "PA3.2"], ["PA4.1", "PA4.2"]),
+        5: (["PA1.1", "PA2.1", "PA2.2", "PA3.1", "PA3.2", "PA4.1", "PA4.2"], ["PA5.1", "PA5.2"]),
+    }
+    for target, (atribut_bawah, atribut_target) in syarat.items():
+        bawah_ok = all(rating.get(a) == "F" for a in atribut_bawah)
+        target_ok = all(rating.get(a) in ("L", "F") for a in atribut_target)
+        if bawah_ok and target_ok:
+            level = target
+        else:
+            break
+    return level
+
+
+def evaluasi_dss02(df):
+    out = df.copy()
+    out["percentage"] = pd.to_numeric(out["percentage"], errors="coerce").fillna(0).clip(0, 100)
+    ratings = out["percentage"].apply(rating_pam)
+    out["rating"] = [r[0] for r in ratings]
+    out["keterangan_rating"] = [r[1] for r in ratings]
+    level = hitung_capability_level(out)
+    return out, level
+
+
 if "menu" not in st.session_state:
     st.session_state.menu = "Menu 1"
 if "df1" not in st.session_state:
@@ -92,10 +147,13 @@ if "df3" not in st.session_state:
         {"domain": d, "kode": c, "pertanyaan": q, "bukti_diharapkan": e, "skor": 3, "bukti_aktual": "", "catatan": ""}
         for d, c, q, e in MEDIKA
     ])
+if "df4" not in st.session_state:
+    st.session_state.df4 = pd.DataFrame(DSS02_DEFAULT)
 
 st.title("Gabungan Tugas 2 COBIT 5")
-c1, c2, c3, c4 = st.columns(4)
-for col, nama in zip([c1, c2, c3, c4], ["Menu 1", "Menu 2", "Menu 3", "Laporan Hasil"]):
+menus = ["Menu 1", "Menu 2", "Menu 3", "Menu 4 (DSS02)", "Laporan Hasil"]
+cols = st.columns(len(menus))
+for col, nama in zip(cols, menus):
     if col.button(nama, use_container_width=True, type="primary" if st.session_state.menu == nama else "secondary"):
         st.session_state.menu = nama
         st.rerun()
@@ -141,8 +199,58 @@ elif st.session_state.menu == "Menu 3":
     skor = st.slider("Skor", 1, 5, int(row["skor"]), key=f"skor_{kode}")
     bukti = st.text_input("Bukti Aktual", str(row["bukti_aktual"]), key=f"bukti_{kode}")
     catatan = st.text_input("Catatan Auditor", str(row["catatan"]), key=f"catatan_{kode}")
-    if st.button("Simpan & Buka Laporan Hasil", type="primary"):
+    if st.button("Simpan & Lanjut Menu 4", type="primary"):
         st.session_state.df3.loc[idx, ["skor", "bukti_aktual", "catatan"]] = [skor, bukti, catatan]
+        st.session_state.menu = "Menu 4 (DSS02)"
+        st.rerun()
+
+elif st.session_state.menu == "Menu 4 (DSS02)":
+    st.subheader("Menu 4 — Simulasi Audit COBIT 5: Peminjaman Gedung Auditorium (DSS02)")
+    st.caption("Skala PAM: N = 0–15%, P = >15–50%, L = >50–85%, F = >85–100%.")
+
+    up = st.file_uploader("Opsional: unggah CSV (data_simulasi_dss02.csv)", type=["csv"])
+    if up is not None:
+        df_up = pd.read_csv(up)
+        expected_cols = {"process", "attribute", "name", "percentage", "evidence"}
+        if expected_cols.issubset(df_up.columns):
+            st.session_state.df4 = df_up[list(expected_cols)].copy()
+        else:
+            st.warning("Kolom CSV belum sesuai (perlu: process, attribute, name, percentage, evidence).")
+
+    edited4 = st.data_editor(
+        st.session_state.df4,
+        use_container_width=True,
+        hide_index=True,
+        column_config={
+            "percentage": st.column_config.NumberColumn("percentage", min_value=0, max_value=100, step=1)
+        },
+    )
+
+    df4_eval, level4 = evaluasi_dss02(edited4)
+    st.metric("Capability Level Simulasi (DSS02)", f"Level {level4}")
+    st.dataframe(
+        df4_eval[["attribute", "name", "percentage", "rating", "keterangan_rating", "evidence"]],
+        use_container_width=True,
+        hide_index=True,
+    )
+
+    fig, ax = plt.subplots(figsize=(9, 4))
+    ax.bar(df4_eval["attribute"], df4_eval["percentage"])
+    ax.set_ylim(0, 100)
+    ax.set_xlabel("Process Attribute")
+    ax.set_ylabel("Pencapaian (%)")
+    ax.set_title("Simulasi Penilaian Atribut COBIT 5 - DSS02")
+    plt.tight_layout()
+    st.pyplot(fig)
+    plt.close(fig)
+
+    st.info(
+        "Catatan laporan: seluruh angka pada data contoh bersifat simulasi untuk mendemonstrasikan cara kerja "
+        "PAM & capability level COBIT 5, bukan kesimpulan audit nyata."
+    )
+
+    if st.button("Simpan & Buka Laporan Hasil", type="primary"):
+        st.session_state.df4 = edited4
         st.session_state.menu = "Laporan Hasil"
         st.rerun()
 
@@ -161,11 +269,14 @@ else:
     persen2 = (skor2 / maks2 * 100) if maks2 else 0.0
 
     rata3 = st.session_state.df3["skor"].mean()
+    df4_eval, level4 = evaluasi_dss02(st.session_state.df4)
+    rata4 = df4_eval["percentage"].mean()
 
-    k1, k2, k3 = st.columns(3)
+    k1, k2, k3, k4 = st.columns(4)
     k1.metric("Menu 1", f"{tot1/maks1*100:.2f}%", f"{tot1}/{maks1}")
     k2.metric("Menu 2 (N/P/L/F)", f"{persen2:.2f}%", f"Skor {skor2}/{maks2} (N:{jml_n} P:{jml_p} L:{jml_l} F:{jml_f})")
     k3.metric("Menu 3 (APO & BAI)", f"{rata3:.2f} / 5.00")
+    k4.metric("Menu 4 (DSS02)", f"Level {level4}", f"Rata-rata {rata4:.2f}%")
 
     txt = io.StringIO()
     txt.write(
@@ -173,5 +284,6 @@ else:
         f"Menu 1: {tot1}/{maks1} ({tot1/maks1*100:.2f}%)\n"
         f"Menu 2 (N/P/L/F): {skor2}/{maks2} ({persen2:.2f}%) | N:{jml_n}, P:{jml_p}, L:{jml_l}, F:{jml_f}\n"
         f"Menu 3 (APO & BAI) Rata-rata: {rata3:.2f} / 5.00\n"
+        f"Menu 4 (DSS02 Simulasi): Capability Level {level4} (Rata-rata {rata4:.2f}%)\n"
     )
     st.download_button("Unduh Laporan (.txt)", txt.getvalue().encode("utf-8"), "Laporan_Hasil.txt")
