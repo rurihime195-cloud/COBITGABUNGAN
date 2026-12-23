@@ -5,8 +5,6 @@ import streamlit as st
 
 st.set_page_config(page_title="Tugas 2 COBIT 5", layout="wide")
 
-DOMAIN_FOKUS_M3 = ["APO", "BAI"]
-
 PROSES_TERATE = [
     ("EDM01", "Ensure Governance Framework Setting and Maintenance", "EDM"),
     ("EDM02", "Ensure Benefits Delivery", "EDM"),
@@ -68,11 +66,6 @@ EDM03 = {
 NPLF = {"N": "Not Achieved", "P": "Partially Achieved", "L": "Largely Achieved", "F": "Fully Achieved"}
 
 MEDIKA = [
-    ("EDM", "EDM-01", "Penetapan tujuan penggunaan SI sesuai penyimpanan & distribusi kesehatan", "Dokumen tujuan bisnis & kebijakan TI"),
-    ("EDM", "EDM-02", "Evaluasi berkala manfaat SI bagi operasional", "Notulen rapat & laporan kinerja"),
-    ("EDM", "EDM-03", "Identifikasi & pembahasan risiko TI", "Daftar risiko"),
-    ("EDM", "EDM-04", "Penanggung jawab pengawasan pengelolaan & keamanan SI", "Struktur organisasi & surat tugas"),
-    ("EDM", "EDM-05", "Pemantauan tindak lanjut masalah SI", "Laporan masalah"),
     ("APO", "APO-01", "Rencana pengembangan & pengelolaan SI logistik kesehatan", "Rencana kerja TI"),
     ("APO", "APO-02", "Kejelasan tanggung jawab gudang, distribusi, keuangan, & admin TI", "Uraian tugas"),
     ("APO", "APO-03", "Hak akses pengguna sesuai tugas", "Matriks hak akses"),
@@ -85,19 +78,6 @@ MEDIKA = [
     ("BAI", "BAI-04", "Pengujian data batch, kedaluwarsa, & persediaan", "Rekonsiliasi data"),
     ("BAI", "BAI-05", "Pembaruan dokumentasi setelah perubahan", "Dokumentasi teknis"),
     ("BAI", "BAI-06", "Prosedur rollback jika gagal deploy", "Prosedur pemulihan"),
-    ("DSS", "DSS-01", "SOP operasional & pemeliharaan SI", "SOP & jadwal maintenance"),
-    ("DSS", "DSS-02", "Backup data persediaan, pesanan, & pengiriman terjadwal", "Log backup"),
-    ("DSS", "DSS-03", "Uji pemulihan data backup berkala", "Catatan restore test"),
-    ("DSS", "DSS-04", "Pencatatan & penyelesaian insiden", "Tiket insiden"),
-    ("DSS", "DSS-05", "Audit trail aktivitas penting", "Log sistem"),
-    ("DSS", "DSS-06", "Prosedur respons akun tidak sah / kebocoran data", "SOP insiden"),
-    ("DSS", "DSS-07", "Layanan bantuan (helpdesk) pengguna", "Catatan helpdesk"),
-    ("MEA", "MEA-01", "Indikator kinerja & keandalan SI", "KPI / laporan evaluasi"),
-    ("MEA", "MEA-02", "Rekonsiliasi stok fisik vs sistem", "Berita acara stok opname"),
-    ("MEA", "MEA-03", "Evaluasi kesesuaian dengan SOP & kebijakan", "Laporan kepatuhan"),
-    ("MEA", "MEA-04", "Peninjauan log untuk perubahan tidak wajar", "Laporan review log"),
-    ("MEA", "MEA-05", "Tindak lanjut temuan audit sampai tuntas", "Daftar temuan & bukti"),
-    ("MEA", "MEA-06", "Laporan evaluasi berkala ke manajemen", "Laporan & notulen"),
 ]
 
 if "menu" not in st.session_state:
@@ -152,32 +132,16 @@ elif st.session_state.menu == "Menu 2":
         st.rerun()
 
 elif st.session_state.menu == "Menu 3":
-    st.subheader("Menu 3 — PT MedikaLogistik Nusantara (Fokus APO & BAI)")
-    filter_domain = st.radio("Filter Domain:", ["APO & BAI"] + DOMAIN_FOKUS_M3, horizontal=True)
-
-    df3_fokus = st.session_state.df3[st.session_state.df3["domain"].isin(DOMAIN_FOKUS_M3)].copy()
-    if filter_domain != "APO & BAI":
-        df3_tampil = df3_fokus[df3_fokus["domain"] == filter_domain].copy()
-    else:
-        df3_tampil = df3_fokus.copy()
-
-    edited_m3 = st.data_editor(
-        df3_tampil[["domain", "kode", "pertanyaan", "bukti_diharapkan", "skor", "bukti_aktual", "catatan"]],
-        use_container_width=True,
-        hide_index=True,
-        disabled=["domain", "kode", "pertanyaan", "bukti_diharapkan"],
-        column_config={
-            "skor": st.column_config.NumberColumn("skor", min_value=1, max_value=5, step=1),
-        },
-        key=f"editor_m3_{filter_domain}"
-    )
-
+    st.subheader("Menu 3 — PT MedikaLogistik Nusantara (APO & BAI)")
+    kode = st.selectbox("Kode", st.session_state.df3["kode"].tolist())
+    idx = st.session_state.df3.index[st.session_state.df3["kode"] == kode][0]
+    row = st.session_state.df3.loc[idx]
+    st.info(f"[{row['domain']}] {row['pertanyaan']} — Bukti: {row['bukti_diharapkan']}")
+    skor = st.slider("Skor", 1, 5, int(row["skor"]), key=f"skor_{kode}")
+    bukti = st.text_input("Bukti Aktual", str(row["bukti_aktual"]), key=f"bukti_{kode}")
+    catatan = st.text_input("Catatan Auditor", str(row["catatan"]), key=f"catatan_{kode}")
     if st.button("Simpan & Buka Laporan Hasil", type="primary"):
-        for _, r in edited_m3.iterrows():
-            mask = st.session_state.df3["kode"] == r["kode"]
-            st.session_state.df3.loc[mask, ["skor", "bukti_aktual", "catatan"]] = [
-                r["skor"], r["bukti_aktual"], r["catatan"]
-            ]
+        st.session_state.df3.loc[idx, ["skor", "bukti_aktual", "catatan"]] = [skor, bukti, catatan]
         st.session_state.menu = "Laporan Hasil"
         st.rerun()
 
@@ -187,19 +151,12 @@ else:
     maks1 = len(st.session_state.df1) * 25
     m2_all = [x for v in st.session_state.m2.values() for x in v]
     lf = sum(1 for x in m2_all if x in ("L", "F"))
-
-    df3_apo_bai = st.session_state.df3[st.session_state.df3["domain"].isin(DOMAIN_FOKUS_M3)]
-    rata3 = df3_apo_bai["skor"].mean()
+    rata3 = st.session_state.df3["skor"].mean()
 
     k1, k2, k3 = st.columns(3)
     k1.metric("Menu 1", f"{tot1/maks1*100:.2f}%", f"{tot1}/{maks1}")
     k2.metric("Menu 2 (L+F)", f"{lf/len(m2_all)*100:.2f}%", f"{lf}/{len(m2_all)}")
     k3.metric("Menu 3 (APO & BAI)", f"{rata3:.2f} / 5.00")
-
-    st.caption("Ringkasan per domain Menu 3 (APO & BAI):")
-    rekap_m3 = df3_apo_bai.groupby("domain", as_index=False)["skor"].agg(jumlah_item="count", rata_rata="mean")
-    rekap_m3["rata_rata"] = rekap_m3["rata_rata"].round(2)
-    st.dataframe(rekap_m3, use_container_width=True, hide_index=True)
 
     txt = io.StringIO()
     txt.write(
